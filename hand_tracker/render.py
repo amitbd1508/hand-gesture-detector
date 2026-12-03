@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import itertools
+
 import cv2
 import numpy as np
 
+from .canvas import PinchDragCanvas
 from .geometry import FINGER_TIPS, Landmark
 from .gestures import HandAnalysis
 from .motion import HandMotion
@@ -22,6 +25,7 @@ PANEL = (22, 24, 30)
 ACCENT = (0, 220, 255)
 SWIPE_COLOR = (0, 165, 255)
 RECORD_COLOR = (40, 40, 235)
+DRAW_COLOR = (80, 255, 255)
 
 CONNECTIONS: tuple[tuple[int, int], ...] = (
     (0, 1),
@@ -338,6 +342,7 @@ def draw_hud(
     now: float,
     mirrored: bool,
     recording: bool = False,
+    canvas: PinchDragCanvas | None = None,
 ) -> None:
     height, width = frame.shape[:2]
     scale = _scale(frame)
@@ -413,7 +418,49 @@ def draw_hud(
         )
 
     _draw_swipe_banner(frame, tracked, now, scale)
+    _draw_drawing_status(frame, canvas, scale)
     _draw_help_bar(frame, scale)
+
+
+def _draw_drawing_status(
+    frame: np.ndarray, canvas: PinchDragCanvas | None, scale: float
+) -> None:
+    if canvas is None:
+        return
+    active = len(canvas.active_strokes)
+    strokes = len(canvas.strokes)
+    pinched = len(canvas.pinched_ids)
+    if active == 0 and strokes == 0 and pinched == 0:
+        return
+
+    if active:
+        label = "DRAWING: STRING" if pinched >= 2 else "DRAWING: PINCH"
+        color = DRAW_COLOR
+    elif pinched:
+        label = "PINCH READY"
+        color = ACCENT
+    else:
+        label = "DRAW CANVAS"
+        color = MUTED
+
+    text = f"{label}  strokes {strokes}  pinched {pinched}"
+    font_scale = 0.45 * scale
+    thickness = max(1, round(scale))
+    (text_width, text_height), baseline = cv2.getTextSize(
+        text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, thickness
+    )
+    _height, width = frame.shape[:2]
+    x = width - text_width - int(28 * scale)
+    y = int(36 * scale)
+    _panel(
+        frame,
+        (x - int(10 * scale), y - text_height - int(10 * scale)),
+        (x + text_width + int(10 * scale), y + baseline + int(10 * scale)),
+        color=(14, 17, 23),
+        alpha=0.72,
+        border=color,
+    )
+    _text(frame, text, (x, y), font_scale, color, thickness)
 
 
 def _draw_swipe_banner(
@@ -464,7 +511,9 @@ def _draw_help_bar(frame: np.ndarray, scale: float) -> None:
         color=(14, 17, 23),
         alpha=0.72,
     )
-    help_text = "Q/ESC quit   S snapshot   L landmarks   T trails   M mirror   H help"
+    help_text = (
+        "Q/ESC quit  S snapshot  L landmarks  T trails  M mirror  C clear draw  H help"
+    )
     _text(
         frame,
         help_text,
@@ -484,11 +533,16 @@ def draw_help_overlay(frame: np.ndarray) -> None:
         ("L            Toggle landmarks", WHITE),
         ("T            Toggle motion trails", WHITE),
         ("M            Toggle mirror view", WHITE),
+        ("C            Clear drawn strings", WHITE),
         ("H            Close this help", WHITE),
         ("", WHITE),
         ("GESTURES", ACCENT),
         ("Open Palm, Fist, Pointing, Peace, Three, Four", WHITE),
         ("OK, Rock, Call Me, Gun, Thumbs Up, Thumbs Down", WHITE),
+        ("", WHITE),
+        ("DRAWING", ACCENT),
+        ("Pinch thumb+index and drag one hand to draw a line.", WHITE),
+        ("Pinch with two hands to draw a string between them.", WHITE),
         ("", WHITE),
         ("MOVEMENT", ACCENT),
         ("Palm speed and direction are shown per hand.", WHITE),
@@ -518,6 +572,43 @@ def draw_help_overlay(frame: np.ndarray) -> None:
         )
 
 
+def draw_canvas(frame: np.ndarray, canvas: PinchDragCanvas | None) -> None:
+    """Draw completed and active pinch-drag strokes."""
+
+    if canvas is None:
+        return
+    if not canvas.strokes and not canvas.active_strokes:
+        return
+
+    layer = frame.copy()
+    scale = _scale(frame)
+    thickness = max(3, round(4 * scale))
+
+    for stroke in canvas.strokes:
+        _draw_polyline(layer, stroke.points, stroke.color, thickness)
+
+    for stroke in canvas.active_strokes.values():
+        _draw_polyline(layer, stroke.points, stroke.color, thickness)
+        if stroke.points:
+            tip = stroke.points[-1]
+            cv2.circle(layer, tip, max(5, round(7 * scale)), stroke.color, -1, cv2.LINE_AA)
+            cv2.circle(layer, tip, max(5, round(7 * scale)), WHITE, 1, cv2.LINE_AA)
+
+    cv2.addWeighted(layer, 0.92, frame, 0.08, 0, frame)
+
+
+def _draw_polyline(
+    frame: np.ndarray,
+    points: list[tuple[int, int]],
+    color: tuple[int, int, int],
+    thickness: int,
+) -> None:
+    if len(points) < 2:
+        return
+    for start, end in itertools.pairwise(points):
+        cv2.line(frame, start, end, color, thickness, cv2.LINE_AA)
+
+
 def render_frame(
     frame: np.ndarray,
     tracked: list[TrackedHand],
@@ -529,9 +620,11 @@ def render_frame(
     mirrored: bool = False,
     recording: bool = False,
     show_help: bool = False,
+    canvas: PinchDragCanvas | None = None,
 ) -> np.ndarray:
     """Draw the complete overlay and return the same frame."""
 
+    draw_canvas(frame, canvas)
     if show_trails:
         draw_trails(frame, tracked)
     if show_landmarks:
@@ -544,6 +637,7 @@ def render_frame(
         now=now,
         mirrored=mirrored,
         recording=recording,
+        canvas=canvas,
     )
     if show_help:
         draw_help_overlay(frame)
@@ -565,6 +659,7 @@ def summary_line(tracked: list[TrackedHand], now: float) -> str:
 
 
 __all__ = [
+    "draw_canvas",
     "draw_hud",
     "draw_landmarks",
     "draw_motion",

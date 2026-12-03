@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 from . import __version__
+from .canvas import PinchDragCanvas
 from .detector import DetectorConfig, HandDetector
 from .gestures import Gesture
 from .render import render_frame, summary_line
@@ -70,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     mirror_group.add_argument("--no-mirror", dest="mirror", action="store_false")
     parser.add_argument("--hide-landmarks", action="store_true", help="start with landmarks hidden")
     parser.add_argument("--hide-trails", action="store_true", help="start with trails hidden")
+    parser.add_argument("--no-draw", action="store_true", help="disable pinch-drag drawing")
     parser.add_argument("--max-frames", type=int, help="stop after N frames (useful for testing)")
     parser.add_argument("--list-cameras", action="store_true", help="probe camera indices and exit")
     parser.add_argument("--quiet", action="store_true", help="suppress console progress messages")
@@ -249,6 +251,9 @@ def run_image(args: argparse.Namespace, image_path: Path, mirror: bool) -> int:
 
     tracker = HandTrackManager(smoothing_frames=1)
     tracked = tracker.update(hands, 0.0, width, height)
+    canvas = PinchDragCanvas()
+    if not args.no_draw:
+        canvas.update(tracked, width, height)
     output = Path(args.output) if args.output else _default_image_output(image_path)
 
     render_frame(
@@ -259,6 +264,7 @@ def run_image(args: argparse.Namespace, image_path: Path, mirror: bool) -> int:
         show_landmarks=not args.hide_landmarks,
         show_trails=not args.hide_trails,
         mirrored=mirror,
+        canvas=canvas if not args.no_draw else None,
     )
 
     if args.output or args.no_show:
@@ -310,11 +316,13 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
         min_tracking_confidence=args.min_tracking_confidence,
     )
     tracker = HandTrackManager(smoothing_frames=max(1, args.smoothing))
+    canvas = PinchDragCanvas()
     logger = EventLogger(Path(args.log)) if args.log else None
     previous_gestures: dict[int, Gesture] = {}
     show = not args.no_show
     show_landmarks = not args.hide_landmarks
     show_trails = not args.hide_trails
+    draw_enabled = not args.no_draw
     show_help = False
     recording = False
     writer: cv2.VideoWriter | None = None
@@ -331,8 +339,10 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                 print(f"Model: {detector.model_path}")
                 print(
                     "Controls: Q/ESC quit | S snapshot | L landmarks | T trails | "
-                    "M mirror | H help"
+                    "M mirror | C clear draw | H help"
                 )
+                if draw_enabled:
+                    print("Drawing: pinch thumb+index and drag; two pinched hands draw a string.")
                 if mirror and kind == "camera":
                     print("Mirror view is ON (selfie view).")
                 if output_path:
@@ -359,6 +369,8 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                         hand.swap_handedness()
 
                 tracked = tracker.update(hands, now, width, height)
+                if draw_enabled:
+                    canvas.update(tracked, width, height)
 
                 wall = time.perf_counter()
                 instant = 1.0 / max(wall - previous_wall, 1e-6)
@@ -379,6 +391,7 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                     mirrored=mirror,
                     recording=recording,
                     show_help=show_help,
+                    canvas=canvas if draw_enabled else None,
                 )
 
                 if writer is not None:
@@ -414,6 +427,9 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                         elif key == ord("m"):
                             mirror = not mirror
                             print(f"Mirror view {'ON' if mirror else 'OFF'}")
+                        elif key == ord("c"):
+                            removed = canvas.clear()
+                            print(f"Cleared {removed} drawing item(s).")
                         elif key == ord("h"):
                             show_help = not show_help
 

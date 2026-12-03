@@ -19,6 +19,8 @@ fires swipe events when a hand moves quickly across the frame.
   state and fading motion trails.
 - **Finger movement** - per-fingertip speed and a list of currently moving
   fingers.
+- **Drawing** - pinch thumb+index and drag to draw a line; with two pinched
+  hands the app draws a string between them.
 - **Swipe detection** - fast left/right/up/down swipes, shown on screen and
   optionally logged to CSV.
 - **Works with** a webcam, a video file or a single image.
@@ -95,6 +97,7 @@ Useful options:
 | `--mirror` / `--no-mirror` | Force mirror on/off (default: on for cameras) |
 | `--smoothing N` | Frames a gesture must persist before display (default `3`) |
 | `--hide-landmarks`, `--hide-trails` | Start with overlays hidden |
+| `--no-draw` | Disable pinch-to-draw |
 | `--image PATH` | Process one image |
 | `--model PATH` | Use a specific `hand_landmarker.task` |
 | `--max-frames N` | Stop after N frames |
@@ -106,6 +109,7 @@ Useful options:
 | --- | --- |
 | `Q` / `Esc` | Quit |
 | `S` | Save an annotated snapshot to `snapshots/` |
+| `C` | Clear all drawn strings |
 | `L` | Toggle landmarks |
 | `T` | Toggle motion trails |
 | `M` | Toggle mirror view |
@@ -162,8 +166,11 @@ Trails fade over 1.2 s, and moving fingertips draw a short colored trail.
    thumbs up/down use extra geometry.
 5. **Tracking** - detections are matched to existing tracks by palm proximity
    and handedness, giving stable track IDs, trails and per-hand motion.
-6. **Overlay** - landmarks, fingertip trails, velocity arrows, HUD cards and
-   swipe banners are rendered with OpenCV.
+6. **Drawing** - `canvas.py` watches thumb/index pinch distance. One pinched
+   hand draws its pinch path; two pinched hands draw the midpoint between them
+   as a string. Strokes persist until cleared with `C`.
+7. **Overlay** - landmarks, fingertip trails, velocity arrows, HUD cards,
+   strokes and swipe banners are rendered with OpenCV.
 
 ## Project structure
 
@@ -172,6 +179,7 @@ hand-gesture-detector/
 ├── main.py                  # convenience entry point
 ├── hand_tracker/
 │   ├── cli.py               # argument parsing and capture loop
+│   ├── canvas.py            # pinch-to-draw string canvas
 │   ├── detector.py          # MediaPipe HandLandmarker wrapper
 │   ├── gestures.py          # finger states + gesture classification
 │   ├── motion.py            # speed, direction, trails, swipes
@@ -202,6 +210,7 @@ hand-tracker --image assets/sample_hand.jpg --no-show
 
 The suite covers:
 
+- pinch detection, one-hand drawing, two-hand string drawing and clear behavior,
 - synthetic hands for every gesture pattern and thumbs up/down,
 - OK-sign geometry and folded-thumb handling,
 - motion speed/direction, swipe detection and cooldowns,

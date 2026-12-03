@@ -14,6 +14,7 @@ from .geometry import (
     THUMB_MCP,
     THUMB_TIP,
     WRIST,
+    Landmark,
     angle_at,
     distance,
     palm_size,
@@ -182,6 +183,32 @@ def classify_gesture(
         return _thumb_direction(hand, aspect_ratio)
 
     return _PATTERN_GESTURES.get(states.as_tuple(), Gesture.UNKNOWN)
+
+
+def pinch_ratio(hand: Hand, aspect_ratio: float = 1.0) -> float:
+    """Return thumb-tip to index-tip distance normalised by palm size."""
+
+    landmarks, aspect, use_z = _metric_landmarks(hand, aspect_ratio)
+    palm = palm_size(landmarks, aspect=aspect, use_z=use_z)
+    return distance(landmarks[THUMB_TIP], landmarks[INDEX_TIP], aspect=aspect, use_z=use_z) / palm
+
+
+def is_pinch(hand: Hand, aspect_ratio: float = 1.0, threshold: float = PINCH_RATIO) -> bool:
+    """True when thumb and index finger tips are touching."""
+
+    return pinch_ratio(hand, aspect_ratio=aspect_ratio) < threshold
+
+
+def pinch_point(hand: Hand) -> Landmark:
+    """Midpoint between thumb and index tips in normalised image coordinates."""
+
+    thumb = hand.landmarks[THUMB_TIP]
+    index = hand.landmarks[INDEX_TIP]
+    return Landmark(
+        x=(thumb.x + index.x) / 2.0,
+        y=(thumb.y + index.y) / 2.0,
+        z=(thumb.z + index.z) / 2.0,
+    )
 
 
 def analyze_hand(hand: Hand, aspect_ratio: float = 1.0) -> HandAnalysis:
