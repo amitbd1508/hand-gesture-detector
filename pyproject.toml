@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hand-gesture-detector"
+version = "1.0.0"
+description = "Real-time hand, finger and movement detection with MediaPipe"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Hand Gesture Detector contributors" }]
+keywords = ["mediapipe", "opencv", "hand-tracking", "gesture-recognition", "computer-vision"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+]
+dependencies = [
+  "mediapipe>=1.0,<2",
+  "opencv-python>=4.8",
+  "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+hand-tracker = "hand_tracker.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hand_tracker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+exclude = [".venv", "models", "assets"]
+
+[tool.ruff.lint]
+ignore = ["PYI034"]
