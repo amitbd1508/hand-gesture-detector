@@ -32,7 +32,8 @@ fires swipe events when a hand moves quickly across the frame.
 - A webcam for live mode
 - Linux, macOS or Windows
 
-Tested with Python 3.13, MediaPipe 1.2.3 and OpenCV 5.1 on Linux.
+Tested with Python 3.13, MediaPipe 1.2.3 and OpenCV 5.1 on Linux, including a
+Raspberry Pi 5 with a Logitech C270 USB webcam.
 
 ## Quick start
 
@@ -50,6 +51,31 @@ The first run downloads the MediaPipe hand landmark model (~7.5 MB) to
 workspace), it is reused. If your network blocks Google Storage, download
 [hand_landmarker.task](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task)
 manually and pass `--model /path/to/hand_landmarker.task`.
+
+### Raspberry Pi quick start
+
+`run_pi.sh` is a one-command launcher for the Pi and a connected USB camera. It
+creates `.venv` if needed, installs dependencies on first use, checks the
+camera device and starts the app with Pi-friendly defaults (`640x480` at
+`30 fps`, camera `0`, mirrored preview):
+
+```bash
+chmod +x run_pi.sh   # once
+./run_pi.sh
+```
+
+Override the defaults with environment variables or pass normal app options:
+
+```bash
+CAMERA=1 ./run_pi.sh                       # second camera
+WIDTH=1280 HEIGHT=720 ./run_pi.sh          # larger capture
+./run_pi.sh --no-show -o output/pi.mp4     # headless + recording
+./run_pi.sh --no-draw                      # disable pinch drawing
+```
+
+Any argument is forwarded to `main.py`. If the first argument is a camera
+index, video path or image path it is used as the source; otherwise the
+`CAMERA` value is used.
 
 ### Run without installing
 
@@ -177,6 +203,7 @@ Trails fade over 1.2 s, and moving fingertips draw a short colored trail.
 ```text
 hand-gesture-detector/
 ├── main.py                  # convenience entry point
+├── run_pi.sh                # one-command Raspberry Pi launcher
 ├── hand_tracker/
 │   ├── cli.py               # argument parsing and capture loop
 │   ├── canvas.py            # pinch-to-draw string canvas
