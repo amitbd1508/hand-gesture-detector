@@ -135,7 +135,13 @@ def _source_kind(source: str, image_override: str | None) -> tuple[str, str | in
 
 
 def _open_capture(source: str | int, args: argparse.Namespace) -> cv2.VideoCapture:
-    capture = cv2.VideoCapture(source)
+    if isinstance(source, int) and sys.platform.startswith("linux"):
+        # Use the V4L2 backend explicitly. The default backend can fall back to
+        # FFmpeg and open metadata nodes such as /dev/video1, which produces
+        # confusing "Bad file descriptor" errors.
+        capture = cv2.VideoCapture(source, cv2.CAP_V4L2)
+    else:
+        capture = cv2.VideoCapture(source)
     if isinstance(source, int):
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
@@ -456,15 +462,68 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
     return 0
 
 
-def list_cameras(limit: int = 8) -> int:
-    found = []
-    for index in range(limit):
-        capture = cv2.VideoCapture(index)
-        if capture.isOpened():
-            found.append(index)
+def _probe_camera(index: int) -> tuple[bool, int, int]:
+    """Return whether a camera index can deliver a frame, plus its size."""
+
+    backend = cv2.CAP_V4L2 if sys.platform.startswith("linux") else cv2.CAP_ANY
+    capture = cv2.VideoCapture(index, backend)
+    if not capture.isOpened():
         capture.release()
+        return False, 0, 0
+    ok, frame = capture.read()
+    height, width = frame.shape[:2] if ok else (0, 0)
+    capture.release()
+    return ok, width, height
+
+
+def probe_cameras(limit: int = 8) -> list[tuple[int, int, int]]:
+    """Return (index, width, height) for camera indices that produce a frame."""
+
+    try:
+        logger = cv2.utils.logging
+        previous_level = logger.getLogLevel()
+        logger.setLogLevel(logger.LOG_LEVEL_SILENT)
+    except AttributeError:
+        logger = None
+        previous_level = None
+
+    try:
+        found = []
+        for index in range(limit):
+            ok, width, height = _probe_camera(index)
+            if ok:
+                found.append((index, width, height))
+        return found
+    finally:
+        if logger is not None and previous_level is not None:
+            logger.setLogLevel(previous_level)
+
+
+def _camera_name(index: int) -> str:
+    """Return the Linux device name for a camera index, when available."""
+
+    name_path = Path(f"/sys/class/video4linux/video{index}/name")
+    try:
+        return name_path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def list_cameras(limit: int = 8) -> int:
+    found = probe_cameras(limit)
     if found:
-        print("Available camera indices: " + ", ".join(str(index) for index in found))
+        linux = sys.platform.startswith("linux")
+        entries = []
+        for index, width, height in found:
+            name = _camera_name(index) if linux else ""
+            if linux:
+                details = f"{index} (/dev/video{index}, {width}x{height})"
+            else:
+                details = f"{index} ({width}x{height})"
+            if name:
+                details += f" - {name}"
+            entries.append(details)
+        print("Available cameras: " + ", ".join(entries))
     else:
         print(f"No cameras found (tried indices 0-{limit - 1}).")
     return 0

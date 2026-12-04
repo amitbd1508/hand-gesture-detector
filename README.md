@@ -55,27 +55,40 @@ manually and pass `--model /path/to/hand_landmarker.task`.
 ### Raspberry Pi quick start
 
 `run_pi.sh` is a one-command launcher for the Pi and a connected USB camera. It
-creates `.venv` if needed, installs dependencies on first use, checks the
-camera device and starts the app with Pi-friendly defaults (`640x480` at
-`30 fps`, camera `0`, mirrored preview):
+creates `.venv` if needed, installs dependencies on first use, detects available
+cameras and starts the app with Pi-friendly defaults (`640x480` at `30 fps`,
+mirrored preview). When run from a terminal it lists the cameras and asks which
+one to use:
 
 ```bash
 chmod +x run_pi.sh   # once
 ./run_pi.sh
 ```
 
+```text
+Available cameras:
+  0) /dev/video0  640x480  - UVC Camera (046d:0825)
+Select camera [0]:
+```
+
 Override the defaults with environment variables or pass normal app options:
 
 ```bash
-CAMERA=1 ./run_pi.sh                       # second camera
+CAMERA=1 ./run_pi.sh                       # skip the prompt, use camera 1
 WIDTH=1280 HEIGHT=720 ./run_pi.sh          # larger capture
 ./run_pi.sh --no-show -o output/pi.mp4     # headless + recording
 ./run_pi.sh --no-draw                      # disable pinch drawing
 ```
 
-Any argument is forwarded to `main.py`. If the first argument is a camera
-index, video path or image path it is used as the source; otherwise the
-`CAMERA` value is used.
+Any argument is forwarded to `main.py`. If no camera index, video path or
+image path is present, the script detects cameras and asks (or auto-selects the
+first one when stdin is not a terminal). Pass a source explicitly to skip the
+prompt:
+
+```bash
+./run_pi.sh 1 --no-show
+./run_pi.sh clip.mp4 -o output/clip.mp4
+```
 
 ### Run without installing
 
@@ -250,8 +263,15 @@ The suite covers:
 **No camera found**
 
 Run `python main.py --list-cameras` to probe indices, then pass the right one
-(e.g. `python main.py 1`). On Linux, make sure your user is in the `video`
-group and that no other app is using the camera.
+(e.g. `python main.py 1`). The probe only lists devices that can actually
+deliver a frame. On Linux, make sure your user is in the `video` group and that
+no other app is using the camera.
+
+**"Bad file descriptor" noise while probing cameras**
+
+Older versions opened every `/dev/video*` node, including metadata nodes such
+as `/dev/video1`. `run_pi.sh` and `main.py --list-cameras` now use the V4L2
+backend, check that a frame can be read, and silence OpenCV's probe logging.
 
 **GUI / Qt errors**
 
