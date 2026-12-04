@@ -365,7 +365,10 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                     "M mirror | C clear draw | H help"
                 )
                 if draw_enabled:
-                    print("Drawing: pinch thumb+index and drag; two pinched hands draw a string.")
+                    print(
+                        "Drawing: pinch thumb+index and drag; two pinched hands draw a "
+                        "string. Swipe left to clear."
+                    )
                 if mirror and kind == "camera":
                     print("Mirror view is ON (selfie view).")
                 if output_path:
@@ -394,6 +397,9 @@ def run_stream(args: argparse.Namespace, source: str | int, kind: str, mirror: b
                 tracked = tracker.update(hands, now, width, height)
                 if draw_enabled:
                     canvas.update(tracked, width, height)
+                    cleared = canvas.clear_on_swipe_left(tracked)
+                    if cleared:
+                        print(f"Cleared {cleared} drawing item(s) (swipe left).")
 
                 wall = time.perf_counter()
                 instant = 1.0 / max(wall - previous_wall, 1e-6)

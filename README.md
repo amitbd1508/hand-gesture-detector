@@ -20,7 +20,8 @@ fires swipe events when a hand moves quickly across the frame.
 - **Finger movement** - per-fingertip speed and a list of currently moving
   fingers.
 - **Drawing** - pinch thumb+index and drag to draw a line; with two pinched
-  hands the app draws a string between them.
+  hands the app draws a string between them. A quick swipe left clears the
+  drawing.
 - **Swipe detection** - fast left/right/up/down swipes, shown on screen and
   optionally logged to CSV.
 - **Works with** a webcam, a video file or a single image.
@@ -162,6 +163,11 @@ Useful options:
 | `T` | Toggle motion trails |
 | `M` | Toggle mirror view |
 | `H` | Toggle the help overlay |
+
+### Hand gestures
+
+Swipe your hand quickly to the **left** to clear all drawn strings, the same as
+pressing `C`. The on-screen banner shows `SWIPE LEFT - CLEAR DRAWING`.
 
 ## Recognised gestures
 

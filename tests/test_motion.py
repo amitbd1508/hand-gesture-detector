@@ -63,6 +63,16 @@ def test_fast_horizontal_motion_triggers_swipe() -> None:
     assert motion.swipe_visible(12 / FPS)
 
 
+def test_fast_left_motion_triggers_left_swipe() -> None:
+    manager = HandTrackManager(smoothing_frames=1)
+    shifts = [(-index * 0.02, 0.0) for index in range(13)]
+    _feed(manager, shifts)
+    motion = manager.tracks[1].motion
+
+    assert motion.last_swipe == "left"
+    assert motion.swipe_count == 1
+
+
 def test_vertical_motion_direction() -> None:
     manager = HandTrackManager(smoothing_frames=1)
     shifts = [(0.0, -index * 0.02) for index in range(8)]

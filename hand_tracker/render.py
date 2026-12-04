@@ -417,7 +417,7 @@ def draw_hud(
             max(1, round(scale)),
         )
 
-    _draw_swipe_banner(frame, tracked, now, scale)
+    _draw_swipe_banner(frame, tracked, now, scale, canvas)
     _draw_drawing_status(frame, canvas, scale)
     _draw_help_bar(frame, scale)
 
@@ -464,7 +464,11 @@ def _draw_drawing_status(
 
 
 def _draw_swipe_banner(
-    frame: np.ndarray, tracked: list[TrackedHand], now: float, scale: float
+    frame: np.ndarray,
+    tracked: list[TrackedHand],
+    now: float,
+    scale: float,
+    canvas: PinchDragCanvas | None = None,
 ) -> None:
     visible = [item for item in tracked if item.motion.swipe_visible(now)]
     if not visible:
@@ -475,6 +479,8 @@ def _draw_swipe_banner(
         return
 
     text = f"SWIPE {swipe.upper()}"
+    if swipe == "left" and canvas is not None:
+        text += "  -  CLEAR DRAWING"
     font_scale = 1.05 * scale
     thickness = max(2, round(2.2 * scale))
     (text_width, text_height), baseline = cv2.getTextSize(
@@ -543,6 +549,7 @@ def draw_help_overlay(frame: np.ndarray) -> None:
         ("DRAWING", ACCENT),
         ("Pinch thumb+index and drag one hand to draw a line.", WHITE),
         ("Pinch with two hands to draw a string between them.", WHITE),
+        ("Swipe left to clear all drawn strings.", WHITE),
         ("", WHITE),
         ("MOVEMENT", ACCENT),
         ("Palm speed and direction are shown per hand.", WHITE),

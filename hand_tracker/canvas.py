@@ -61,6 +61,23 @@ class PinchDragCanvas:
         self.reset()
         return count
 
+    def clear_on_swipe_left(self, tracked: list) -> int:
+        """Clear the drawing when a tracked hand performs a left swipe.
+
+        Returns the number of removed drawing items, or 0 when no left swipe
+        happened or there was nothing to clear.
+        """
+
+        for item in tracked:
+            motion = getattr(item, "motion", None)
+            if (
+                motion is not None
+                and getattr(motion, "new_swipe", False)
+                and getattr(motion, "last_swipe", None) == "left"
+            ):
+                return self.clear()
+        return 0
+
     def update(self, tracked: list, frame_width: int, frame_height: int) -> dict[str, object]:
         aspect = frame_width / max(frame_height, 1)
         pinches = self._collect_pinches(tracked, aspect, frame_width, frame_height)
