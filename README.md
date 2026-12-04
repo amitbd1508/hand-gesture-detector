@@ -74,6 +74,9 @@ Select camera [0]:
 Override the defaults with environment variables or pass normal app options:
 
 ```bash
+./run_pi.sh --list-cameras                 # show available devices
+./run_pi.sh --camera /dev/video0           # choose a video device
+./run_pi.sh --camera 0                     # choose by index
 CAMERA=1 ./run_pi.sh                       # skip the prompt, use camera 1
 WIDTH=1280 HEIGHT=720 ./run_pi.sh          # larger capture
 ./run_pi.sh --no-show -o output/pi.mp4     # headless + recording
@@ -87,6 +90,7 @@ prompt:
 
 ```bash
 ./run_pi.sh 1 --no-show
+./run_pi.sh /dev/video0 --no-show
 ./run_pi.sh clip.mp4 -o output/clip.mp4
 ```
 
@@ -106,6 +110,10 @@ python main.py
 
 # A different camera
 python main.py 1
+
+# Choose a camera by Linux video device or explicit option
+python main.py --camera /dev/video0
+python main.py /dev/video0
 
 # Annotate a video file and write the result
 python main.py clip.mp4 -o output/clip_annotated.mp4
@@ -128,6 +136,7 @@ Useful options:
 | Option | Description |
 | --- | --- |
 | `--max-hands N` | Maximum number of hands, 1-4 (default `2`) |
+| `--camera INDEX_OR_DEVICE` | Use a camera index or `/dev/videoN` path |
 | `--width`, `--height` | Requested camera resolution (default `1280x720`) |
 | `--fps` | Camera/output frame rate (default `30`) |
 | `-o, --output PATH` | Save annotated video or image |

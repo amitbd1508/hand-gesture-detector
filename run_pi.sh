@@ -3,6 +3,9 @@
 #
 # Usage:
 #   ./run_pi.sh                          # detect cameras and ask which to use
+#   ./run_pi.sh --list-cameras           # show available camera devices
+#   ./run_pi.sh --camera /dev/video0     # choose a video device explicitly
+#   ./run_pi.sh --camera 0               # choose by camera index
 #   ./run_pi.sh --no-show -o out.mp4     # chosen/default camera, headless
 #   ./run_pi.sh 1 --no-show              # use camera 1 explicitly
 #   ./run_pi.sh --no-draw                # disable pinch-to-draw
@@ -165,6 +168,13 @@ for arg in "$@"; do
             skip_next=1
             ;;
         --image=*)
+            needs_camera=0
+            ;;
+        --camera)
+            needs_camera=0
+            skip_next=1
+            ;;
+        --camera=*)
             needs_camera=0
             ;;
         -o|--output|--log|--model|--width|--height|--fps|--max-hands|--max-frames|--smoothing|--min-detection-confidence|--min-presence-confidence|--min-tracking-confidence)

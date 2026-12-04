@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
             "examples:\n"
             "  hand-tracker                       # default webcam\n"
             "  hand-tracker 1                     # second camera\n"
+            "  hand-tracker --camera /dev/video0  # choose a video device\n"
             "  hand-tracker clip.mp4 -o out.mp4   # annotate a video\n"
             "  hand-tracker --image hand.jpg      # annotate one image\n"
             "  hand-tracker --image hand.jpg --no-show -o result.jpg\n"
@@ -45,7 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
         "source",
         nargs="?",
         default="0",
-        help="camera index, video path or image path (default: 0)",
+        help="camera index, /dev/videoN device, video path or image path (default: 0)",
+    )
+    parser.add_argument(
+        "--camera",
+        metavar="INDEX_OR_DEVICE",
+        help="camera index or /dev/videoN path (overrides the positional source)",
     )
     parser.add_argument("--image", metavar="PATH", help="process a single image")
     parser.add_argument("--model", metavar="PATH", help="hand_landmarker.task location")
@@ -121,6 +127,8 @@ def _source_kind(source: str, image_override: str | None) -> tuple[str, str | in
 
     if image_override:
         return "image", image_override
+    if source.startswith("/dev/video"):
+        return "camera", source
     if source.lstrip("+-").isdigit():
         return "camera", int(source)
     path = Path(source)
@@ -134,22 +142,31 @@ def _source_kind(source: str, image_override: str | None) -> tuple[str, str | in
     raise FileNotFoundError(f"source not found or unsupported: {source}")
 
 
+def _is_camera_source(source: str | int) -> bool:
+    """True for camera indices and Linux video-device paths."""
+
+    return isinstance(source, int) or (
+        isinstance(source, str) and source.startswith("/dev/video")
+    )
+
+
 def _open_capture(source: str | int, args: argparse.Namespace) -> cv2.VideoCapture:
-    if isinstance(source, int) and sys.platform.startswith("linux"):
+    camera = _is_camera_source(source)
+    if camera and sys.platform.startswith("linux"):
         # Use the V4L2 backend explicitly. The default backend can fall back to
         # FFmpeg and open metadata nodes such as /dev/video1, which produces
         # confusing "Bad file descriptor" errors.
         capture = cv2.VideoCapture(source, cv2.CAP_V4L2)
     else:
         capture = cv2.VideoCapture(source)
-    if isinstance(source, int):
+    if camera:
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
         capture.set(cv2.CAP_PROP_FPS, args.fps)
         capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     if not capture.isOpened():
         capture.release()
-        if isinstance(source, int):
+        if camera:
             raise RuntimeError(
                 f"Could not open camera {source}. Check that it is connected and "
                 "that your user has camera permission."
@@ -535,6 +552,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list_cameras:
         return list_cameras()
+
+    if args.camera is not None and not args.image:
+        args.source = args.camera
 
     if args.max_hands < 1:
         parser.error("--max-hands must be at least 1")
